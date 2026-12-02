@@ -71,7 +71,12 @@ async def main():
     await check("opening_explorer masters", server.opening_explorer(
         "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", source="masters"),
         lambda r: {"opening": r["opening"], "moves": r["moves"][:3]})
-    await check("opening_explorer lichess", server.opening_explorer(), lambda r: r["moves"][:3])
+    if server.LICHESS_TOKEN:
+        await check("opening_explorer lichess", server.opening_explorer(), lambda r: r["moves"][:3])
+    else:
+        print("SKIP opening_explorer lichess: Lichess requires LICHESS_TOKEN for this endpoint")
+        await check("opening_explorer lichess (no token -> clear error)",
+                    _expect_error(server.opening_explorer(), server.LichessError))
     await check("tablebase KQvK", server.endgame_tablebase("8/8/8/8/8/2k5/8/KQ6 w - - 0 1"),
                 lambda r: {k: r[k] for k in ("category", "dtz", "dtm")} | {"best": r["moves"][:2]})
     await check("puzzle daily", server.lichess_puzzle(), lambda r: {k: r[k] for k in ("id", "rating", "fen", "side_to_move", "solution_san")})
@@ -79,12 +84,12 @@ async def main():
                 lambda r: {k: r[k] for k in ("games_reviewed", "average_accuracy", "totals", "openings")})
 
 
-async def _expect_error(coro):
+async def _expect_error(coro, exc_type=ValueError):
     try:
         await coro
-    except ValueError as e:
+    except exc_type as e:
         return f"raised: {e}"
-    raise AssertionError("expected ValueError")
+    raise AssertionError(f"expected {exc_type.__name__}")
 
 
 asyncio.run(main())

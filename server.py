@@ -58,6 +58,7 @@ ENGINE_HASH_MB = int(os.environ.get("ENGINE_HASH_MB", 256))
 LICHESS = "https://lichess.org"
 EXPLORER = "https://explorer.lichess.ovh"
 TABLEBASE = "https://tablebase.lichess.ovh"
+TOKEN_URL = "https://lichess.org/account/oauth/token/create?description=lichess-mcp"
 
 mcp = FastMCP("lichess")
 
@@ -332,13 +333,18 @@ def _check(r: httpx.Response) -> None:
                 "or ask IT to allow it.")
     if r.status_code < 400:
         return
-    msg = {
-        401: "Lichess rejected the token (401). Set LICHESS_TOKEN to a valid personal API token.",
-        403: "Lichess refused (403): the token is missing the required scope.",
-        404: "Not found on Lichess (404).",
-        429: "Lichess rate limit (429). Wait a full minute before making another request.",
-    }.get(r.status_code, f"Lichess HTTP {r.status_code}")
-    detail = r.text[:300].strip()
+    if r.status_code == 401:
+        msg = ("Lichess rejected the token (401). Check LICHESS_TOKEN is valid and not revoked."
+               if LICHESS_TOKEN else
+               f"This Lichess endpoint requires a token (401). Create one (no scopes needed) at "
+               f"{TOKEN_URL} and set LICHESS_TOKEN.")
+    else:
+        msg = {
+            403: "Lichess refused (403): the token is missing the required scope.",
+            404: "Not found on Lichess (404).",
+            429: "Lichess rate limit (429). Wait a full minute before making another request.",
+        }.get(r.status_code, f"Lichess HTTP {r.status_code}")
+    detail = "" if "text/html" in ctype else r.text[:300].strip()
     raise LichessError(f"{msg} {detail}" if detail and r.status_code != 404 else msg)
 
 
@@ -537,11 +543,16 @@ async def lichess_cloud_eval(fen: str, multipv: int = 1) -> dict:
 @mcp.tool()
 async def opening_explorer(fen: str = chess.STARTING_FEN, source: str = "lichess",
                            speeds: str = "blitz,rapid,classical", ratings: str = "1600,1800,2000,2200") -> dict:
-    """What humans play from a position. source='lichess' (filter by speeds and rating buckets) or
-    'masters' (OTB master games). Returns the opening name, top moves with W/D/L %, and top games."""
+    """What humans play from a position. source='lichess' (Lichess players, filtered by speeds and
+    rating buckets; Lichess requires LICHESS_TOKEN for this) or 'masters' (OTB master games, no token
+    needed). Returns the opening name, top moves with W/D/L %, and top games."""
     board = _board(fen)
     if source not in ("lichess", "masters"):
         raise BadInput("source must be 'lichess' or 'masters'")
+    if source == "lichess" and not LICHESS_TOKEN:
+        raise LichessError(
+            "The Lichess-players explorer requires a Lichess token (no scopes needed): create one at "
+            f"{TOKEN_URL} and set LICHESS_TOKEN. source='masters' works without a token.")
     params: dict[str, Any] = {"fen": board.fen(), "moves": 12, "topGames": 4}
     if source == "lichess":
         params.update(speeds=speeds, ratings=ratings, recentGames=0)

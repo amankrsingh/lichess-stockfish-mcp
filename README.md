@@ -42,7 +42,7 @@ python -m venv .venv
 | Environment variable | Default | Purpose |
 |---|---|---|
 | `STOCKFISH_PATH` | `./bin/**/stockfish*.exe`, then `stockfish` on PATH | Engine binary |
-| `LICHESS_TOKEN` | unset | Only for `publish_review_to_study` (scope `study:write`): [create one](https://lichess.org/account/oauth/token/create?scopes[]=study:write&description=lichess-mcp) |
+| `LICHESS_TOKEN` | unset | Needed for `opening_explorer` with `source="lichess"` (any token, no scopes; Lichess requires login there) and for `publish_review_to_study` (scope `study:write`). One token with `study:write` covers both: [create one](https://lichess.org/account/oauth/token/create?scopes[]=study:write&description=lichess-mcp) |
 | `ENGINE_THREADS` | half the CPUs | Stockfish threads |
 | `ENGINE_HASH_MB` | 256 | Stockfish hash |
 | `SSL_CERT_FILE` | system store | Custom CA bundle, for example behind a TLS-inspecting proxy |
